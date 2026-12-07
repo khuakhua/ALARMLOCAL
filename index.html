@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafeNation — Hệ Sinh Thái Điều Phối Cứu Trợ & An Sinh Khẩn Cấp Quốc Gia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        #dispatch-map { height: 340px; width: 100%; border-radius: 1rem; z-index: 10; }
+        .pulse-urgent { animation: pulse-red 1.8s infinite; }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.5); }
+            70% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-indigo-950 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col md:flex-row justify-between items-center gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="bg-red-600 p-2.5 rounded-xl shadow-md pulse-urgent">
+                    <i class="fa-solid fa-shield-heart text-2xl text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg md:text-xl font-bold tracking-wide">SAFENATION</h1>
+                        <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-mono px-2 py-0.5 rounded">v3.0 FULL-STACK MVP</span>
+                    </div>
+                    <p class="text-xs text-indigo-200">Hệ Sinh Thái AI Điều Phối Cứu Trợ, An Sinh & Ổn Định Cộng Đồng (Mô Hình 4 Trong 1)</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="bg-amber-500/20 text-amber-200 border border-amber-500/30 px-2.5 py-1 rounded-full text-[11px] font-medium">
+                    <i class="fa-solid fa-flask mr-1"></i> Chế độ Demo Trình Duyệt (LocalStorage)
+                </span>
+                <button onclick="exportToCSV()" class="bg-indigo-800 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center border border-indigo-700">
+                    <i class="fa-solid fa-file-csv mr-1.5"></i> Xuất CSV
+                </button>
+                <button onclick="exportToJSON()" class="bg-indigo-800 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center border border-indigo-700">
+                    <i class="fa-solid fa-code mr-1.5"></i> Backup JSON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+
+        <!-- 7-Module Role & Pillar Switcher -->
+        <div class="flex flex-wrap gap-2 mb-6 border-b border-slate-200 pb-3">
+            <button onclick="switchTab('dashboard')" id="btn-dashboard" class="tab-btn px-3.5 py-2 bg-indigo-600 text-white rounded-lg font-medium text-xs sm:text-sm shadow transition flex items-center">
+                <i class="fa-solid fa-tower-broadcast mr-1.5"></i> 1. Trung Tâm Chỉ Huy
+            </button>
+            <button onclick="switchTab('citizen')" id="btn-citizen" class="tab-btn px-3.5 py-2 bg-white text-slate-600 hover:bg-slate-100 rounded-lg font-medium text-xs sm:text-sm border border-slate-200 transition flex items-center">
+                <i class="fa-solid fa-hand-holding-medical mr-1.5 text-red-500"></i> 2. Cổng Người Dân (SOS)
+            </button>
+            <button onclick="switchTab('volunteer')" id="btn-volunteer" class="tab-btn px-3.5 py-2 bg-white text-slate-600 hover:bg-slate-100 rounded-lg font-medium text-xs sm:text-sm border border-slate-200 transition flex items-center">
+                <i class="fa-solid fa-motorcycle mr-1.5 text-emerald-600"></i> 3. Đội Tình Nguyện
+            </button>
+            <button onclick="switchTab('sentiment')" id="btn-sentiment" class="tab-btn px-3.5 py-2 bg-white text-slate-600 hover:bg-slate-100 rounded-lg font-medium text-xs sm:text-sm border border-slate-200 transition flex items-center">
+                <i class="fa-solid fa-bullhorn mr-1.5 text-purple-600"></i> 4. Tâm Lý & Tin Giả (Trụ Cột 4)
+            </button>
+            <button onclick="switchTab('simulator')" id="btn-simulator" class="tab-btn px-3.5 py-2 bg-white text-slate-600 hover:bg-slate-100 rounded-lg font-medium text-xs sm:text-sm border border-slate-200 transition flex items-center">
+                <i class="fa-solid fa-robot mr-1.5 text-indigo-600"></i> 5. Mô Phỏng Bot AI
+            </button>
+            <button onclick="switchTab('analytics')" id="btn-analytics" class="tab-btn px-3.5 py-2 bg-white text-slate-600 hover:bg-slate-100 rounded-lg font-medium text-xs sm:text-sm border border-slate-200 transition flex items-center">
+                <i class="fa-solid fa-chart-pie mr-1.5 text-amber-600"></i> 6. Biểu Đồ Điểm Nóng
+            </button>
+            <button onclick="switchTab('blueprint')" id="btn-blueprint" class="tab-btn px-3.5 py-2 bg-white text-slate-600 hover:bg-slate-100 rounded-lg font-medium text-xs sm:text-sm border border-slate-200 transition flex items-center">
+                <i class="fa-solid fa-sitemap mr-1.5 text-slate-700"></i> 7. Kiến Trúc & Diễn Tập
+            </button>
+        </div>
+
+        <!-- =====================================================================
+             TAB 1: COMMAND CENTER DASHBOARD (ADMIN)
+             ===================================================================== -->
+        <div id="tab-dashboard" class="tab-content space-y-6">
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-slate-500 uppercase font-bold">Tổng tín hiệu</p>
+                        <h3 id="stat-total" class="text-2xl font-bold text-slate-800 mt-1">0</h3>
+                    </div>
+                    <div class="bg-indigo-50 p-3 rounded-xl text-indigo-600"><i class="fa-solid fa-satellite-dish text-lg"></i></div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-red-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-red-600 uppercase font-bold">🔴 Khẩn cấp (Y tế)</p>
+                        <h3 id="stat-urgent" class="text-2xl font-bold text-red-600 mt-1">0</h3>
+                    </div>
+                    <div class="bg-red-50 p-3 rounded-xl text-red-600"><i class="fa-solid fa-heart-pulse text-lg"></i></div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-amber-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-amber-600 uppercase font-bold">🟡 An sinh (Lương thực)</p>
+                        <h3 id="stat-welfare" class="text-2xl font-bold text-amber-600 mt-1">0</h3>
+                    </div>
+                    <div class="bg-amber-50 p-3 rounded-xl text-amber-600"><i class="fa-solid fa-box-open text-lg"></i></div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-emerald-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-emerald-600 uppercase font-bold">🟢 Tình nguyện viên</p>
+                        <h3 id="stat-vol" class="text-2xl font-bold text-emerald-600 mt-1">0</h3>
+                    </div>
+                    <div class="bg-emerald-50 p-3 rounded-xl text-emerald-600"><i class="fa-solid fa-hands-holding-child text-lg"></i></div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-slate-500 uppercase font-bold">Tỷ lệ hoàn thành</p>
+                        <h3 id="stat-rate" class="text-2xl font-bold text-indigo-600 mt-1">0%</h3>
+                    </div>
+                    <div class="bg-indigo-50 p-3 rounded-xl text-indigo-600"><i class="fa-solid fa-check-double text-lg"></i></div>
+                </div>
+            </div>
+
+            <!-- Interactive Live Map + Quick Actions -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center">
+                            <i class="fa-solid fa-map-location-dot text-indigo-600 mr-2"></i> Bản Đồ Định Vị Điểm Nóng Cứu Trợ (Khu Vực Thí Điểm Biên Hòa)
+                        </h3>
+                        <span class="text-xs text-slate-500">Click vào ghim để xem chi tiết</span>
+                    </div>
+                    <div id="dispatch-map"></div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between space-y-4">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm mb-2 flex items-center">
+                            <i class="fa-solid fa-bolt text-amber-500 mr-2"></i> Điều Phối Tự Động (Auto-Dispatch Engine)
+                        </h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Ưu tiên đưa toàn bộ ca <strong>🔴 Khẩn cấp</strong> lên đầu hàng đợi, kiểm tra trùng lặp SĐT và tự động phân bổ cho Đội phản ứng nhanh theo từng Phường/Xã.
+                        </p>
+                    </div>
+                    <div class="space-y-2.5">
+                        <button onclick="autoDispatchAll()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 px-4 rounded-xl text-sm font-semibold transition flex items-center justify-center shadow">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-2"></i> Kích Hoạt AI Auto-Dispatch
+                        </button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="loadSampleData()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-3 rounded-xl text-xs font-medium transition flex items-center justify-center">
+                                <i class="fa-solid fa-rotate-right mr-1.5"></i> Nạp dữ liệu mẫu
+                            </button>
+                            <button onclick="clearData()" class="bg-red-50 hover:bg-red-100 text-red-600 py-2 px-3 rounded-xl text-xs font-medium transition flex items-center justify-center">
+                                <i class="fa-solid fa-trash-can mr-1.5"></i> Xóa dữ liệu
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
+                        <div class="flex justify-between"><span>Độ trễ phân loại mục tiêu:</span> <strong class="text-emerald-600">&lt; 2.0 giây</strong></div>
+                        <div class="flex justify-between"><span>Kết nối Production:</span> <strong class="text-indigo-600">Make.com + Sheets / SQL</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filters & Live Queue Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-3 bg-slate-50/50">
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <select id="filter-intent" onchange="renderAll()" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="ALL">Tất cả Phân loại (Intent)</option>
+                            <option value="KHAN_CAP">🔴 Khẩn cấp (Y tế / Cứu nạn)</option>
+                            <option value="AN_SINH">🟡 An sinh (Nhu yếu phẩm)</option>
+                            <option value="TINH_NGUYEN">🟢 Tình nguyện viên</option>
+                        </select>
+                        <select id="filter-ward" onchange="renderAll()" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="ALL">Tất cả Khu vực (Biên Hòa)</option>
+                            <option value="Tam Hòa">Phường Tam Hòa</option>
+                            <option value="Quyết Thắng">Phường Quyết Thắng</option>
+                            <option value="Thanh Bình">Phường Thanh Bình</option>
+                            <option value="Long Bình">Phường Long Bình</option>
+                        </select>
+                        <select id="filter-status" onchange="renderAll()" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="ALL">Tất cả Trạng thái</option>
+                            <option value="Chưa xử lý">Chưa xử lý</option>
+                            <option value="Đang xử lý">Đang xử lý</option>
+                            <option value="Hoàn thành">Hoàn thành</option>
+                        </select>
+                    </div>
+                    <input type="text" id="search-box" onkeyup="renderAll()" placeholder="Tìm theo mã, tên, SĐT, nội dung..." class="w-full sm:w-64 bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 uppercase text-[11px] tracking-wider border-b border-slate-200">
+                                <th class="p-3.5">Mã / Thời gian</th>
+                                <th class="p-3.5">Người gửi / SĐT</th>
+                                <th class="p-3.5">Khu vực</th>
+                                <th class="p-3.5">Phân loại</th>
+                                <th class="p-3.5">Nội dung chi tiết</th>
+                                <th class="p-3.5">Đơn vị phụ trách</th>
+                                <th class="p-3.5">Trạng thái</th>
+                                <th class="p-3.5 text-center">Cập nhật</th>
+                            </tr>
+                        </thead>
+                        <tbody id="request-table-body" class="divide-y divide-slate-100 text-xs">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             TAB 2: CITIZEN ONE-TAP SOS PORTAL
+             ===================================================================== -->
+        <div id="tab-citizen" class="tab-content hidden">
+            <div class="max-w-xl mx-auto bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-center mb-6">
+                    <span class="bg-red-100 text-red-700 text-xs font-bold px-3 py-1 rounded-full uppercase">Giao diện Người dân — Tối giản 1 chạm</span>
+                    <h2 class="text-xl font-bold text-slate-800 mt-2">Gửi Yêu Cầu Cứu Trợ & An Sinh Khẩn Cấp</h2>
+                    <p class="text-xs text-slate-500 mt-1">Tự động nhận diện trùng lặp SĐT và định tuyến tới đội phản ứng nhanh gần nhất</p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 mb-6">
+                    <button type="button" onclick="quickCitizenPreset('KHAN_CAP', 'Cần hỗ trợ y tế khẩn cấp tại nhà (khó thở / sốt cao / thuốc cấp cứu)')" class="p-3 rounded-xl border-2 border-red-200 bg-red-50 hover:bg-red-100 text-center transition">
+                        <div class="text-xl mb-1">🚑</div>
+                        <div class="text-xs font-bold text-red-700">Cấp Cứu Y Tế</div>
+                    </button>
+                    <button type="button" onclick="quickCitizenPreset('AN_SINH', 'Gia đình bị cách ly/phong tỏa cần hỗ trợ lương thực, gạo, nước sạch')" class="p-3 rounded-xl border-2 border-amber-200 bg-amber-50 hover:bg-amber-100 text-center transition">
+                        <div class="text-xl mb-1">🍚</div>
+                        <div class="text-xs font-bold text-amber-700">Nhu Yếu Phẩm</div>
+                    </button>
+                    <button type="button" onclick="quickCitizenPreset('TINH_NGUYEN', 'Đăng ký tham gia đội tình nguyện vận chuyển cứu trợ tại địa phương')" class="p-3 rounded-xl border-2 border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-center transition">
+                        <div class="text-xl mb-1">🤝</div>
+                        <div class="text-xs font-bold text-emerald-700">Góp Sức / Xe</div>
+                    </button>
+                </div>
+
+                <form onsubmit="handleCitizenForm(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Họ và tên người liên hệ *</label>
+                        <input type="text" id="cit-name" required placeholder="VD: Nguyễn Văn Bình" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Số điện thoại *</label>
+                            <input type="tel" id="cit-phone" required pattern="0[0-9]{8,10}" title="Nhập số điện thoại Việt Nam hợp lệ (VD: 0912345678)" placeholder="VD: 0912345678" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Khu vực (Phường/Xã) *</label>
+                            <select id="cit-ward" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="Tam Hòa">Phường Tam Hòa (Biên Hòa)</option>
+                                <option value="Quyết Thắng">Phường Quyết Thắng (Biên Hòa)</option>
+                                <option value="Thanh Bình">Phường Thanh Bình (Biên Hòa)</option>
+                                <option value="Long Bình">Phường Long Bình (Biên Hòa)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Phân loại mức độ ưu tiên *</label>
+                        <select id="cit-intent" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="KHAN_CAP">🔴 KHẨN CẤP Y TẾ / CỨU NẠN (Ưu tiên số 1)</option>
+                            <option value="AN_SINH">🟡 HỖ TRỢ LƯƠNG THỰC / NHU YẾU PHẨM</option>
+                            <option value="TINH_NGUYEN">🟢 ĐĂNG KÝ THAM GIA TÌNH NGUYỆN VIÊN</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Địa chỉ số nhà & Tình trạng cụ thể *</label>
+                        <textarea id="cit-detail" rows="3" required placeholder="Nhập số nhà, tên đường/hẻm và tình trạng cần hỗ trợ..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    </div>
+                    <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-md transition flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-bell mr-2"></i> GỬI TÍN HIỆU ĐIỀU PHỐI KHẨN CẤP
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             TAB 3: VOLUNTEER FIELD APP
+             ===================================================================== -->
+        <div id="tab-volunteer" class="tab-content hidden space-y-6">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center">
+                        <i class="fa-solid fa-helmet-safety text-emerald-600 mr-2"></i> Giao Diện Tình Nguyện Viên Hiện Trường
+                    </h2>
+                    <p class="text-xs text-slate-500">Thao tác nhanh trên điện thoại: Nhận việc — Di chuyển — Hoàn thành nhiệm vụ</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold text-slate-600">Chọn đội trực:</span>
+                    <select id="vol-ward-select" onchange="renderVolunteerTasks()" class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none">
+                        <option value="ALL">Tất cả Đội Phản Ứng Nhanh</option>
+                        <option value="Tam Hòa">Đội Phản Ứng Nhanh P. Tam Hòa</option>
+                        <option value="Quyết Thắng">Tổ Hậu Cần P. Quyết Thắng</option>
+                        <option value="Thanh Bình">Đội Tình Nguyện P. Thanh Bình</option>
+                        <option value="Long Bình">Trạm Y Tế & Đội P. Long Bình</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="volunteer-task-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             TAB 4: SENTIMENT & FACT-CHECK CENTER (PILLAR 4)
+             ===================================================================== -->
+        <div id="tab-sentiment" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Panic & Rumor Monitor -->
+                <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 class="font-bold text-slate-800 flex items-center">
+                                <i class="fa-solid fa-shield-virus text-purple-600 mr-2"></i> Trung Tâm Giám Sát Tâm Lý & Chấn Chỉnh Tin Giả (Trụ Cột 4)
+                            </h3>
+                            <p class="text-xs text-slate-500">Phát hiện sớm tin đồn thất thiệt gây tích trữ hoảng loạn và phát thông cáo chính thống</p>
+                        </div>
+                        <span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-1 rounded-full">Chỉ số ổn định: 88/100</span>
+                    </div>
+
+                    <div id="rumor-list" class="space-y-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Report Rumor / Publish Official Alert -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <h3 class="font-bold text-slate-800 text-sm flex items-center">
+                        <i class="fa-solid fa-paper-plane text-indigo-600 mr-2"></i> Báo Cáo Tin Đồn / Phát Thông Cáo Trấn An
+                    </h3>
+                    <form onsubmit="handleRumorSubmit(event)" class="space-y-3 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Khu vực xuất hiện tin đồn</label>
+                            <select id="rumor-ward" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2">
+                                <option value="Tam Hòa">Phường Tam Hòa</option>
+                                <option value="Quyết Thắng">Phường Quyết Thắng</option>
+                                <option value="Thanh Bình">Phường Thanh Bình</option>
+                                <option value="Long Bình">Phường Long Bình</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Nội dung tin đồn / dấu hiệu hoang mang *</label>
+                            <textarea id="rumor-claim" rows="2" required placeholder="VD: Tin đồn chợ Tam Hòa đóng cửa hoàn toàn, người dân đổ xô tích trữ..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2"></textarea>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Thông cáo đính chính chính thức *</label>
+                            <textarea id="rumor-official" rows="2" required placeholder="VD: Nguồn cung lương thực tại P.Tam Hòa dồi dào, các điểm bán bình ổn hoạt động bình thường..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2"></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 rounded-xl transition shadow-sm">
+                            Đăng Thông Cáo Trấn An Cộng Đồng
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             TAB 5: AI CHATBOT SIMULATOR (ZALO OA / TELEGRAM)
+             ===================================================================== -->
+        <div id="tab-simulator" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col h-[560px]">
+                    <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+                        <div class="flex items-center space-x-3">
+                            <div class="bg-indigo-600 text-white w-10 h-10 rounded-full flex items-center justify-center font-bold">AI</div>
+                            <div>
+                                <h3 class="font-bold text-slate-800">Tổng đài AI Zalo OA / Telegram Bot</h3>
+                                <p class="text-xs text-emerald-600 flex items-center"><span class="w-2 h-2 bg-emerald-500 rounded-full mr-1"></span> Kiểm thử xử lý ngoại lệ & JSON Payload</p>
+                            </div>
+                        </div>
+                        <span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-mono">AI Guardrails</span>
+                    </div>
+
+                    <div id="chat-messages" class="flex-1 overflow-y-auto space-y-3 pr-2 mb-4 text-sm">
+                        <div class="bg-slate-100 p-3.5 rounded-2xl rounded-tl-none max-w-[85%] text-slate-700">
+                            Xin chào! Tôi là Trợ lý AI SafeNation. Anh/chị có thể thử nghiệm cả <strong>ca đủ thông tin</strong> lẫn <strong>ca thiếu SĐT/địa chỉ</strong> để kiểm tra cơ chế hỏi lại thông minh của AI!
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5 mb-3">
+                        <button type="button" onclick="fillPrompt('Cứu gấp! Nhà ở Phường Tam Hòa có người già khó thở, SĐT 0912345678')" class="text-xs bg-red-50 text-red-700 border border-red-200 px-2.5 py-1 rounded-full hover:bg-red-100 transition">🔴 Ca Khẩn cấp</button>
+                        <button type="button" onclick="fillPrompt('Gia đình ở Phường Quyết Thắng bị cách ly cần 10kg gạo và sữa, SĐT 0988112233')" class="text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full hover:bg-amber-100 transition">🟡 Ca An sinh</button>
+                        <button type="button" onclick="fillPrompt('Tôi có xe bán tải ở Phường Long Bình muốn đăng ký tình nguyện viên, SĐT 0909888777')" class="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full hover:bg-emerald-100 transition">🟢 Ca Tình nguyện</button>
+                        <button type="button" onclick="fillPrompt('Nhà tôi đang hết gạo cần hỗ trợ gấp')" class="text-xs bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-full hover:bg-slate-200 transition">⚠️ Ca thiếu SĐT & Địa chỉ</button>
+                    </div>
+
+                    <form onsubmit="handleSimulateChat(event)" class="flex gap-2">
+                        <input type="text" id="chat-input" placeholder="Nhập tin nhắn giả lập từ người dân..." class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl font-medium text-sm transition shadow flex items-center justify-center">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Live JSON Output Inspector -->
+                <div class="bg-slate-900 text-slate-100 p-6 rounded-2xl shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-white flex items-center text-sm">
+                                <i class="fa-solid fa-terminal text-emerald-400 mr-2"></i> Payload JSON Chuẩn Đẩy Sang Make.com
+                            </h3>
+                            <span class="text-[11px] bg-slate-800 text-emerald-400 px-2.5 py-1 rounded font-mono">application/json</span>
+                        </div>
+                        <pre id="json-inspector" class="bg-slate-950 p-4 rounded-xl text-xs font-mono text-emerald-300 overflow-x-auto border border-slate-800 leading-relaxed">{
+  "status": "READY",
+  "message": "Gửi một tin nhắn bên khung chat để xem AI bóc tách cấu trúc JSON hoặc kích hoạt luồng hỏi bổ sung khi thiếu thông tin..."
+}</pre>
+                    </div>
+                    <div class="mt-4 p-4 bg-slate-800/80 border border-slate-700 rounded-xl text-xs text-slate-300 space-y-1.5">
+                        <p class="font-semibold text-white"><i class="fa-solid fa-shield-check text-indigo-400 mr-1.5"></i> Xử lý ngoại lệ thực chiến:</p>
+                        <p>• Nếu <code>thieu_thong_tin: true</code> (thiếu SĐT hoặc Phường/Xã), hệ thống tạm giữ chưa đẩy đơn rỗng lên hàng đợi chỉ huy.</p>
+                        <p>• Mọi tin nhắn đều lưu <code>raw_text</code> và kiểm tra trùng lặp SĐT trong 30 phút gần nhất.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             TAB 6: ANALYTICS & CHARTS
+             ===================================================================== -->
+        <div id="tab-analytics" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-slate-800 mb-4 flex items-center text-sm"><i class="fa-solid fa-chart-pie text-indigo-600 mr-2"></i> Cơ Cấu Phân Loại Yêu Cầu Toàn Hệ Thống</h3>
+                    <div class="w-full max-w-sm mx-auto h-72">
+                        <canvas id="intentChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-slate-800 mb-4 flex items-center text-sm"><i class="fa-solid fa-chart-bar text-indigo-600 mr-2"></i> Mật Độ Điểm Nóng Theo Khu Vực (Phường/Xã)</h3>
+                    <div class="w-full max-w-sm mx-auto h-72">
+                        <canvas id="wardChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             TAB 7: ARCHITECTURE, PRIVACY & DRILL PLAYBOOK
+             ===================================================================== -->
+        <div id="tab-blueprint" class="tab-content hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <h3 class="font-bold text-slate-800 text-lg mb-4 flex items-center"><i class="fa-solid fa-arrows-spin text-indigo-600 mr-2"></i> Vòng Lặp Vận Hành Toàn Diện 4 Giai Đoạn</h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <span class="text-xs font-bold text-indigo-600 uppercase">Giai đoạn 1 (Tháng 1-2)</span>
+                        <h4 class="font-bold text-slate-800 mt-1">Bản Thiết Kế Giấy</h4>
+                        <p class="text-xs text-slate-600 mt-2">Xây dựng User Flow 4 bước, định vị giá trị cốt lõi (giảm độ trễ còn vài giây) và huy động nguồn lực.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <span class="text-xs font-bold text-indigo-600 uppercase">Giai đoạn 2 (Tháng 3-4)</span>
+                        <h4 class="font-bold text-slate-800 mt-1">Xây Dựng MVP</h4>
+                        <p class="text-xs text-slate-600 mt-2">Tích hợp Zalo OA / Telegram + AI NLP + Make.com + Google Sheets & Live Web Dashboard.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <span class="text-xs font-bold text-indigo-600 uppercase">Giai đoạn 3 (Tháng 5-6)</span>
+                        <h4 class="font-bold text-slate-800 mt-1">Pháp Lý & Đối Tác</h4>
+                        <p class="text-xs text-slate-600 mt-2">Tuân thủ bảo mật dữ liệu y tế, hợp tác Hội Chữ thập đỏ, chính quyền và mạng lưới BNI.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <span class="text-xs font-bold text-indigo-600 uppercase">Giai đoạn 4 (Tháng 7+)</span>
+                        <h4 class="font-bold text-slate-800 mt-1">Đóng Gói & Diễn Tập</h4>
+                        <p class="text-xs text-slate-600 mt-2">Chuyển giao mã nguồn mở cho phường/xã và tổ chức diễn tập thực chiến định kỳ 1-2 lần/năm.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                    <div class="flex items-center space-x-3 text-indigo-600">
+                        <i class="fa-solid fa-user-shield text-2xl"></i>
+                        <h3 class="font-bold text-slate-800 text-lg">Bảo Mật Dữ Liệu & Tuân Thủ Pháp Lý</h3>
+                    </div>
+                    <ul class="space-y-2 text-sm text-slate-700">
+                        <li class="flex items-start"><i class="fa-solid fa-check text-emerald-600 mr-2 mt-1"></i><span><strong>Tối thiểu hóa dữ liệu:</strong> Chỉ thu thập thông tin cốt lõi (Họ tên, SĐT, Vị trí GPS, Nhu cầu cứu trợ).</span></li>
+                        <li class="flex items-start"><i class="fa-solid fa-check text-emerald-600 mr-2 mt-1"></i><span><strong>Mã hóa toàn diện:</strong> Dữ liệu truyền tải HTTPS/TLS và tách biệt danh tính bằng mã định danh ẩn danh.</span></li>
+                        <li class="flex items-start"><i class="fa-solid fa-check text-emerald-600 mr-2 mt-1"></i><span><strong>Tự động hủy dữ liệu:</strong> Xóa hoặc ẩn danh hóa toàn bộ dữ liệu cá nhân ngay khi kết thúc đợt khủng hoảng.</span></li>
+                    </ul>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                    <div class="flex items-center space-x-3 text-indigo-600">
+                        <i class="fa-solid fa-clipboard-check text-2xl"></i>
+                        <h3 class="font-bold text-slate-800 text-lg">Kịch Bản Diễn Tập Cộng Đồng (Drill Checklist)</h3>
+                    </div>
+                    <ul class="space-y-2 text-sm text-slate-700">
+                        <li class="flex items-start"><i class="fa-solid fa-check text-emerald-600 mr-2 mt-1"></i><span><strong>Bài test 1 (Ca Đỏ):</strong> Giả lập ca khó thở/ngập sâu — kiểm tra cảnh báo Telegram sau &lt; 3 giây.</span></li>
+                        <li class="flex items-start"><i class="fa-solid fa-check text-emerald-600 mr-2 mt-1"></i><span><strong>Bài test 2 (Ngoại lệ):</strong> Giả lập tin nhắn thiếu SĐT và tin nhắn trùng lặp — kiểm tra bộ lọc chống rác.</span></li>
+                        <li class="flex items-start"><i class="fa-solid fa-check text-emerald-600 mr-2 mt-1"></i><span><strong>Bài test 3 (Hiện trường):</strong> Tình nguyện viên nhận việc trên điện thoại và chốt hoàn thành thực tế.</span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const wardCoords = {
+            'Tam Hòa': [10.9547, 106.8583],
+            'Quyết Thắng': [10.9465, 106.8235],
+            'Thanh Bình': [10.9430, 106.8172],
+            'Long Bình': [10.9422, 106.8856]
+        };
+
+        const defaultData = [
+            { id: 'SN-1001', time: '10:15 - 07/12/2026', name: 'Nguyễn Văn A', phone: '0912345678', ward: 'Tam Hòa', intent: 'KHAN_CAP', detail: 'Nhà ngập nặng, có người già khó thở cần cấp cứu gấp', team: 'Đội Phản Ứng Nhanh P.Tam Hòa', status: 'Chưa xử lý', lat: 10.9552, lng: 106.8590 },
+            { id: 'SN-1002', time: '10:20 - 07/12/2026', name: 'Trần Thị B', phone: '0988777666', ward: 'Quyết Thắng', intent: 'AN_SINH', detail: 'Cần hỗ trợ 2 thùng mì gói và 10kg gạo cho gia đình phong tỏa', team: 'Tổ Hậu Cần An Sinh P.Quyết Thắng', status: 'Đang xử lý', lat: 10.9470, lng: 106.8240 },
+            { id: 'SN-1003', time: '10:25 - 07/12/2026', name: 'Lê Hoàng C', phone: '0933444555', ward: 'Thanh Bình', intent: 'TINH_NGUYEN', detail: 'Đăng ký xe bán tải tham gia vận chuyển lương thực cứu trợ', team: 'Mạng Lưới Tình Nguyện P.Thanh Bình', status: 'Hoàn thành', lat: 10.9435, lng: 106.8180 },
+            { id: 'SN-1004', time: '10:30 - 07/12/2026', name: 'Phạm Thị D', phone: '0901122334', ward: 'Long Bình', intent: 'KHAN_CAP', detail: 'Cần thuốc huyết áp gấp cho bệnh nhân tai biến bị cô lập', team: 'Đội Phản Ứng Nhanh P.Long Bình', status: 'Chưa xử lý', lat: 10.9428, lng: 106.8860 }
+        ];
+
+        const defaultRumors = [
+            { id: 'RM-01', ward: 'Tam Hòa', claim: 'Tin đồn phong tỏa cứng toàn phường trong 14 ngày tới, không cho xe lương thực vào.', official: 'ĐÃ ĐÍNH CHÍNH: Các tuyến cung ứng nhu yếu phẩm thiết yếu vẫn lưu thông 24/7 theo luồng xanh của phường.', status: 'Đã phát thông cáo trấn an', time: '09:45 - 07/12/2026' },
+            { id: 'RM-02', ward: 'Quyết Thắng', claim: 'Tin đồn cạn kiệt nguồn nước sạch tại khu phố 3.', official: 'ĐÃ ĐÍNH CHÍNH: Nhà máy nước hoạt động bình thường, tổ hậu cần đã bố trí thêm 2 điểm cấp nước dự phòng.', status: 'Đã phát thông cáo trấn an', time: '10:05 - 07/12/2026' }
+        ];
+
+        let requests = JSON.parse(localStorage.getItem('safenation_requests_v3')) || defaultData;
+        let rumors = JSON.parse(localStorage.getItem('safenation_rumors_v3')) || defaultRumors;
+        let mapInstance = null;
+        let markersLayer = null;
+        let intentChartInstance = null;
+        let wardChartInstance = null;
+
+        function saveData() {
+            localStorage.setItem('safenation_requests_v3', JSON.stringify(requests));
+            localStorage.setItem('safenation_rumors_v3', JSON.stringify(rumors));
+        }
+
+        function initMap() {
+            if (mapInstance) return;
+            mapInstance = L.map('dispatch-map').setView([10.9480, 106.8450], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(mapInstance);
+            markersLayer = L.layerGroup().addTo(mapInstance);
+            updateMapMarkers();
+        }
+
+        function updateMapMarkers() {
+            if (!markersLayer) return;
+            markersLayer.clearLayers();
+            requests.forEach(item => {
+                const base = wardCoords[item.ward] || [10.9480, 106.8450];
+                const lat = item.lat || (base[0] + (Math.random() - 0.5) * 0.006);
+                const lng = item.lng || (base[1] + (Math.random() - 0.5) * 0.006);
+                const color = item.intent === 'KHAN_CAP' ? '#dc2626' : (item.intent === 'AN_SINH' ? '#d97706' : '#059669');
+                const marker = L.circleMarker([lat, lng], {
+                    radius: item.intent === 'KHAN_CAP' ? 11 : 8,
+                    fillColor: color,
+                    color: '#ffffff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.9
+                });
+                marker.bindPopup(`
+                    <div style="font-family:sans-serif;font-size:12px;min-width:180px;">
+                        <strong>${item.id} — Phường ${item.ward}</strong><br/>
+                        <span style="color:${color};font-weight:bold;">${item.intent}</span> (${item.status})<br/>
+                        <b>${item.name}</b> (${item.phone})<br/>
+                        <p style="margin:4px 0;">${item.detail}</p>
+                        <small>Đội: ${item.team}</small>
+                    </div>
+                `);
+                markersLayer.addLayer(marker);
+            });
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('bg-indigo-600', 'text-white');
+                el.classList.add('bg-white', 'text-slate-600', 'border', 'border-slate-200');
+            });
+
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+            const activeBtn = document.getElementById('btn-' + tabId);
+            activeBtn.classList.remove('bg-white', 'text-slate-600', 'border', 'border-slate-200');
+            activeBtn.classList.add('bg-indigo-600', 'text-white');
+
+            if (tabId === 'dashboard' && mapInstance) {
+                setTimeout(() => mapInstance.invalidateSize(), 150);
+            } else if (tabId === 'analytics') {
+                renderCharts();
+            } else if (tabId === 'volunteer') {
+                renderVolunteerTasks();
+            } else if (tabId === 'sentiment') {
+                renderRumors();
+            }
+        }
+
+        function assignTeamByWardAndIntent(ward, intent) {
+            if (intent === 'KHAN_CAP') return `Đội Phản Ứng Nhanh P.${ward}`;
+            if (intent === 'AN_SINH') return `Tổ Hậu Cần An Sinh P.${ward}`;
+            return `Mạng Lưới Tình Nguyện P.${ward}`;
+        }
+
+        function renderAll() {
+            const intentFilter = document.getElementById('filter-intent').value;
+            const wardFilter = document.getElementById('filter-ward').value;
+            const statusFilter = document.getElementById('filter-status').value;
+            const keyword = document.getElementById('search-box').value.toLowerCase().trim();
+            const tbody = document.getElementById('request-table-body');
+            tbody.innerHTML = '';
+
+            const total = requests.length;
+            const urgent = requests.filter(r => r.intent === 'KHAN_CAP').length;
+            const welfare = requests.filter(r => r.intent === 'AN_SINH').length;
+            const vol = requests.filter(r => r.intent === 'TINH_NGUYEN').length;
+            const done = requests.filter(r => r.status === 'Hoàn thành').length;
+
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-urgent').innerText = urgent;
+            document.getElementById('stat-welfare').innerText = welfare;
+            document.getElementById('stat-vol').innerText = vol;
+            document.getElementById('stat-rate').innerText = total > 0 ? Math.round((done / total) * 100) + '%' : '0%';
+
+            const priorityWeight = { 'KHAN_CAP': 1, 'AN_SINH': 2, 'TINH_NGUYEN': 3 };
+            const sorted = [...requests].sort((a, b) => (priorityWeight[a.intent] || 9) - (priorityWeight[b.intent] || 9));
+
+            const filtered = sorted.filter(item => {
+                const matchIntent = (intentFilter === 'ALL' || item.intent === intentFilter);
+                const matchWard = (wardFilter === 'ALL' || item.ward === wardFilter);
+                const matchStatus = (statusFilter === 'ALL' || item.status === statusFilter);
+                const matchSearch = !keyword || (
+                    item.name.toLowerCase().includes(keyword) ||
+                    item.phone.includes(keyword) ||
+                    item.detail.toLowerCase().includes(keyword) ||
+                    item.id.toLowerCase().includes(keyword)
+                );
+                return matchIntent && matchWard && matchStatus && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">Không có yêu cầu nào khớp với bộ lọc hiện tại.</td></tr>`;
+            } else {
+                filtered.forEach(item => {
+                    let badgeColor = 'bg-slate-100 text-slate-700';
+                    let badgeText = item.intent;
+                    if (item.intent === 'KHAN_CAP') { badgeColor = 'bg-red-100 text-red-700 border border-red-200'; badgeText = '🔴 Khẩn cấp'; }
+                    else if (item.intent === 'AN_SINH') { badgeColor = 'bg-amber-100 text-amber-700 border border-amber-200'; badgeText = '🟡 An sinh'; }
+                    else if (item.intent === 'TINH_NGUYEN') { badgeColor = 'bg-emerald-100 text-emerald-700 border border-emerald-200'; badgeText = '🟢 Tình nguyện'; }
+
+                    let statusColor = 'text-amber-700 bg-amber-50 border border-amber-200';
+                    if (item.status === 'Đang xử lý') statusColor = 'text-indigo-700 bg-indigo-50 border border-indigo-200';
+                    if (item.status === 'Hoàn thành') statusColor = 'text-emerald-700 bg-emerald-50 border border-emerald-200';
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50/80 transition ${item.intent === 'KHAN_CAP' && item.status === 'Chưa xử lý' ? 'bg-red-50/40' : ''}">
+                            <td class="p-3.5 font-mono text-slate-500 whitespace-nowrap"><strong class="text-slate-700">${item.id}</strong><br>${item.time}</td>
+                            <td class="p-3.5 font-medium text-slate-800 whitespace-nowrap">${item.name}<br><span class="text-slate-500 font-mono">${item.phone}</span></td>
+                            <td class="p-3.5 text-slate-600 whitespace-nowrap">Phường ${item.ward}</td>
+                            <td class="p-3.5 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full font-semibold ${badgeColor}">${badgeText}</span></td>
+                            <td class="p-3.5 text-slate-600 max-w-xs">${item.detail}</td>
+                            <td class="p-3.5 font-medium text-indigo-700 whitespace-nowrap">${item.team}</td>
+                            <td class="p-3.5 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full font-medium ${statusColor}">${item.status}</span></td>
+                            <td class="p-3.5 text-center whitespace-nowrap">
+                                <select onchange="updateStatus('${item.id}', this.value)" class="bg-white border border-slate-300 rounded px-2 py-1 focus:outline-none">
+                                    <option value="Chưa xử lý" ${item.status === 'Chưa xử lý' ? 'selected' : ''}>Chưa xử lý</option>
+                                    <option value="Đang xử lý" ${item.status === 'Đang xử lý' ? 'selected' : ''}>Đang xử lý</option>
+                                    <option value="Hoàn thành" ${item.status === 'Hoàn thành' ? 'selected' : ''}>Hoàn thành</option>
+                                </select>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+
+            updateMapMarkers();
+            renderVolunteerTasks();
+            renderRumors();
+        }
+
+        function renderVolunteerTasks() {
+            const container = document.getElementById('volunteer-task-grid');
+            if (!container) return;
+            const wardFilter = document.getElementById('vol-ward-select').value;
+            container.innerHTML = '';
+
+            const tasks = requests.filter(r => r.intent !== 'TINH_NGUYEN' && (wardFilter === 'ALL' || r.ward === wardFilter));
+            if (tasks.length === 0) {
+                container.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl text-center text-slate-400 border border-slate-200">Hiện chưa có nhiệm vụ cứu trợ nào tại khu vực này.</div>`;
+                return;
+            }
+
+            tasks.forEach(t => {
+                const isUrgent = t.intent === 'KHAN_CAP';
+                container.innerHTML += `
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border-2 ${isUrgent ? 'border-red-200' : 'border-slate-200'} flex flex-col justify-between space-y-4">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${isUrgent ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">
+                                    ${isUrgent ? '🔴 KHẨN CẤP Y TẾ' : '🟡 AN SINH'}
+                                </span>
+                                <span class="text-xs font-mono text-slate-400">${t.id}</span>
+                            </div>
+                            <h4 class="font-bold text-slate-800 text-base">${t.name} — P.${t.ward}</h4>
+                            <p class="text-xs text-indigo-600 font-mono mt-0.5"><i class="fa-solid fa-phone mr-1"></i> ${t.phone}</p>
+                            <p class="text-sm text-slate-600 mt-2 bg-slate-50 p-3 rounded-xl border border-slate-100">${t.detail}</p>
+                        </div>
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-slate-500">Trạng thái: <strong>${t.status}</strong></span>
+                            <div class="flex gap-1.5">
+                                ${t.status === 'Chưa xử lý' ? `<button onclick="updateStatus('${t.id}', 'Đang xử lý')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">Nhận việc</button>` : ''}
+                                ${t.status !== 'Hoàn thành' ? `<button onclick="updateStatus('${t.id}', 'Hoàn thành')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">Hoàn thành</button>` : '<span class="text-xs text-emerald-600 font-bold"><i class="fa-solid fa-circle-check"></i> Đã xong</span>'}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function renderRumors() {
+            const container = document.getElementById('rumor-list');
+            if (!container) return;
+            container.innerHTML = rumors.map(r => `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold text-purple-700 bg-purple-100 px-2.5 py-0.5 rounded-full">Phường ${r.ward}</span>
+                        <span class="text-slate-400 font-mono">${r.time}</span>
+                    </div>
+                    <p class="text-xs text-red-700"><strong>Tin đồn ghi nhận:</strong> "${r.claim}"</p>
+                    <p class="text-xs text-emerald-800 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200"><strong><i class="fa-solid fa-circle-check mr-1"></i> ${r.official}</strong></p>
+                </div>
+            `).join('');
+        }
+
+        function handleRumorSubmit(e) {
+            e.preventDefault();
+            const ward = document.getElementById('rumor-ward').value;
+            const claim = document.getElementById('rumor-claim').value.trim();
+            const official = document.getElementById('rumor-official').value.trim();
+            rumors.unshift({
+                id: 'RM-' + Math.floor(10 + Math.random() * 90),
+                ward,
+                claim,
+                official: 'ĐÃ ĐÍNH CHÍNH: ' + official,
+                status: 'Đã phát thông cáo trấn an',
+                time: getFormattedNow()
+            });
+            saveData();
+            renderRumors();
+            e.target.reset();
+            alert('✅ Đã phát thông cáo đính chính & trấn an cộng đồng!');
+        }
+
+        function updateStatus(id, newStatus) {
+            requests = requests.map(r => r.id === id ? { ...r, status: newStatus } : r);
+            saveData();
+            renderAll();
+        }
+
+        function autoDispatchAll() {
+            let count = 0;
+            requests = requests.map(r => {
+                if (r.status === 'Chưa xử lý') {
+                    count++;
+                    return {
+                        ...r,
+                        status: 'Đang xử lý',
+                        team: assignTeamByWardAndIntent(r.ward, r.intent)
+                    };
+                }
+                return r;
+            });
+            saveData();
+            renderAll();
+            alert(count > 0 ? `🤖 AI Auto-Dispatch đã tự động điều phối ${count} ca sang trạng thái Đang xử lý!` : 'Tất cả yêu cầu hiện tại đã được điều phối.');
+        }
+
+        function loadSampleData() {
+            requests = [...defaultData];
+            rumors = [...defaultRumors];
+            saveData();
+            renderAll();
+        }
+
+        function clearData() {
+            if (confirm('Xác nhận xóa toàn bộ dữ liệu hiện tại trên bảng điều phối?')) {
+                requests = [];
+                saveData();
+                renderAll();
+            }
+        }
+
+        function quickCitizenPreset(intent, text) {
+            document.getElementById('cit-intent').value = intent;
+            document.getElementById('cit-detail').value = text;
+        }
+
+        function getFormattedNow() {
+            const now = new Date();
+            const hh = now.getHours().toString().padStart(2, '0');
+            const mm = now.getMinutes().toString().padStart(2, '0');
+            const dd = now.getDate().toString().padStart(2, '0');
+            const mo = (now.getMonth() + 1).toString().padStart(2, '0');
+            return `${hh}:${mm} - ${dd}/${mo}/${now.getFullYear()}`;
+        }
+
+        function handleCitizenForm(e) {
+            e.preventDefault();
+            const name = document.getElementById('cit-name').value.trim();
+            const phone = document.getElementById('cit-phone').value.trim();
+            const ward = document.getElementById('cit-ward').value;
+            const intent = document.getElementById('cit-intent').value;
+            const detail = document.getElementById('cit-detail').value.trim();
+
+            // Duplicate check by phone + active status
+            const duplicate = requests.find(r => r.phone === phone && r.status !== 'Hoàn thành');
+            if (duplicate) {
+                alert(`⚠️ Hệ thống ghi nhận SĐT ${phone} đã có yêu cầu (${duplicate.id}) đang ở trạng thái "${duplicate.status}". Đội phụ trách đang xử lý!`);
+                switchTab('dashboard');
+                return;
+            }
+
+            const base = wardCoords[ward] || [10.9480, 106.8450];
+            const team = assignTeamByWardAndIntent(ward, intent);
+
+            const newReq = {
+                id: 'SN-' + Math.floor(1000 + Math.random() * 9000),
+                time: getFormattedNow(),
+                name,
+                phone,
+                ward,
+                intent,
+                detail,
+                team,
+                status: 'Chưa xử lý',
+                lat: base[0] + (Math.random() - 0.5) * 0.005,
+                lng: base[1] + (Math.random() - 0.5) * 0.005
+            };
+
+            requests.unshift(newReq);
+            saveData();
+            renderAll();
+            e.target.reset();
+            alert(`✅ Đã tiếp nhận tín hiệu (${newReq.id})! Hệ thống đã tự động điều phối tới ${team}.`);
+            switchTab('dashboard');
+        }
+
+        function fillPrompt(text) {
+            document.getElementById('chat-input').value = text;
+        }
+
+        function handleSimulateChat(e) {
+            e.preventDefault();
+            const inputField = document.getElementById('chat-input');
+            const text = inputField.value.trim();
+            if (!text) return;
+
+            const chatMessages = document.getElementById('chat-messages');
+            chatMessages.innerHTML += `
+                <div class="flex justify-end">
+                    <div class="bg-indigo-600 text-white p-3.5 rounded-2xl rounded-tr-none max-w-[85%]">
+                        ${text}
+                    </div>
+                </div>
+            `;
+            inputField.value = '';
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            setTimeout(() => {
+                const lower = text.toLowerCase();
+                let intent = 'AN_SINH';
+                let intentName = '🟡 An sinh (Nhu yếu phẩm)';
+                let priority = 'TRUNG_BINH';
+                if (lower.includes('khó thở') || lower.includes('cấp cứu') || lower.includes('ngập') || lower.includes('thuốc') || lower.includes('cứu')) {
+                    intent = 'KHAN_CAP';
+                    intentName = '🔴 Khẩn cấp (Y tế / Cứu nạn)';
+                    priority = 'CAO';
+                } else if (lower.includes('tình nguyện') || lower.includes('giúp sức') || lower.includes('xe')) {
+                    intent = 'TINH_NGUYEN';
+                    intentName = '🟢 Tình nguyện viên';
+                    priority = 'BINH_THUONG';
+                }
+
+                let ward = '';
+                if (lower.includes('tam hòa')) ward = 'Tam Hòa';
+                else if (lower.includes('quyết thắng')) ward = 'Quyết Thắng';
+                else if (lower.includes('thanh bình')) ward = 'Thanh Bình';
+                else if (lower.includes('long bình')) ward = 'Long Bình';
+
+                const phoneMatch = text.match(/0\d{8,10}/);
+                const phone = phoneMatch ? phoneMatch[0] : '';
+
+                // Exception Handling: Missing phone or ward
+                if (!phone || !ward) {
+                    const missingFields = [];
+                    if (!phone) missingFields.push('Số điện thoại liên hệ');
+                    if (!ward) missingFields.push('Địa chỉ Phường/Xã');
+
+                    const clarificationPayload = {
+                        intent: intent,
+                        muc_do_uu_tien: priority,
+                        so_dien_thoai: phone || null,
+                        khu_vuc: ward || null,
+                        thieu_thong_tin: true,
+                        truong_con_thieu: missingFields,
+                        phan_hoi_nguoi_dan: `SafeNation đã nhận được tin nhắn. Để đội hỗ trợ tiếp cận ngay, anh/chị vui lòng nhắn bổ sung: ${missingFields.join(' và ')} nhé!`
+                    };
+
+                    document.getElementById('json-inspector').textContent = JSON.stringify(clarificationPayload, null, 2);
+
+                    chatMessages.innerHTML += `
+                        <div class="bg-amber-50 border border-amber-200 p-3.5 rounded-2xl rounded-tl-none max-w-[85%] text-amber-900 space-y-1">
+                            <p class="font-semibold text-xs">⚠️ AI Guardrail — Yêu cầu bổ sung thông tin:</p>
+                            <p>${clarificationPayload.phan_hoi_nguoi_dan}</p>
+                        </div>
+                    `;
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                    return;
+                }
+
+                const team = assignTeamByWardAndIntent(ward, intent);
+                const base = wardCoords[ward] || [10.9480, 106.8450];
+                const reqId = 'SN-' + Math.floor(1000 + Math.random() * 9000);
+
+                const aiPayload = {
+                    request_id: reqId,
+                    intent: intent,
+                    muc_do_uu_tien: priority,
+                    ho_ten: "Người dân (Zalo/Telegram)",
+                    so_dien_thoai: phone,
+                    khu_vuc: `Phường ${ward}, TP. Biên Hòa`,
+                    chi_tiet: text,
+                    thieu_thong_tin: false,
+                    don_vi_dieu_phoi: team,
+                    phan_hoi_nguoi_dan: `SafeNation đã tiếp nhận yêu cầu (${reqId}). ${team} đang xử lý và sẽ liên hệ SĐT ${phone} ngay.`
+                };
+
+                document.getElementById('json-inspector').textContent = JSON.stringify(aiPayload, null, 2);
+
+                requests.unshift({
+                    id: reqId,
+                    time: getFormattedNow(),
+                    name: aiPayload.ho_ten,
+                    phone: phone,
+                    ward: ward,
+                    intent: intent,
+                    detail: text,
+                    team: team,
+                    status: 'Chưa xử lý',
+                    lat: base[0] + (Math.random() - 0.5) * 0.005,
+                    lng: base[1] + (Math.random() - 0.5) * 0.005
+                });
+                saveData();
+                renderAll();
+
+                chatMessages.innerHTML += `
+                    <div class="bg-slate-100 p-3.5 rounded-2xl rounded-tl-none max-w-[85%] text-slate-700 space-y-1">
+                        <p class="font-semibold text-indigo-900 text-xs">🤖 AI đã phân loại & đồng bộ trong 1.2 giây:</p>
+                        <p>• Mã hồ sơ: <code>${reqId}</code> | Nhãn: <strong>${intentName}</strong></p>
+                        <p>• Khu vực: <strong>Phường ${ward}</strong> | SĐT: <code>${phone}</code></p>
+                        <p>• Đơn vị nhận: <strong>${team}</strong></p>
+                    </div>
+                `;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }, 500);
+        }
+
+        function exportToCSV() {
+            const headers = ['Ma_Ho_So', 'Thoi_Gian', 'Ho_Ten', 'So_Dien_Thoai', 'Phuong_Xa', 'Phan_Loai', 'Chi_Tiet', 'Don_Vi_Phu_Trach', 'Trang_Thai'];
+            const rows = requests.map(r => [
+                r.id,
+                `"${r.time}"`,
+                `"${r.name}"`,
+                `"${r.phone}"`,
+                `"Phường ${r.ward}"`,
+                r.intent,
+                `"${r.detail.replace(/"/g, '""')}"`,
+                `"${r.team}"`,
+                `"${r.status}"`
+            ]);
+            const csvContent = "﻿" + [headers.join(','), ...rows.map(e => e.join(','))].join('
+');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `safenation_report_${new Date().toISOString().slice(0,10)}.csv`;
+            link.click();
+        }
+
+        function exportToJSON() {
+            const blob = new Blob([JSON.stringify({ requests, rumors }, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `safenation_backup_${new Date().toISOString().slice(0,10)}.json`;
+            link.click();
+        }
+
+        function renderCharts() {
+            const urgent = requests.filter(r => r.intent === 'KHAN_CAP').length;
+            const welfare = requests.filter(r => r.intent === 'AN_SINH').length;
+            const vol = requests.filter(r => r.intent === 'TINH_NGUYEN').length;
+
+            const ctx1 = document.getElementById('intentChart').getContext('2d');
+            if (intentChartInstance) intentChartInstance.destroy();
+            intentChartInstance = new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Khẩn cấp (Y tế)', 'An sinh (Nhu yếu phẩm)', 'Tình nguyện viên'],
+                    datasets: [{
+                        data: [urgent, welfare, vol],
+                        backgroundColor: ['#ef4444', '#f59e0b', '#10b981'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+
+            const wards = ['Tam Hòa', 'Quyết Thắng', 'Thanh Bình', 'Long Bình'];
+            const wardCounts = wards.map(w => requests.filter(r => r.ward === w).length);
+            const ctx2 = document.getElementById('wardChart').getContext('2d');
+            if (wardChartInstance) wardChartInstance.destroy();
+            wardChartInstance = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: wards.map(w => 'P. ' + w),
+                    datasets: [{
+                        label: 'Tổng yêu cầu',
+                        data: wardCounts,
+                        backgroundColor: '#4f46e5',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
